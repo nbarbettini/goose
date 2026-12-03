@@ -53,6 +53,11 @@ impl AcpConnection {
         let config = Config::global();
         let session_type = session_type_from_meta(args.meta.as_ref())?;
         let current_mode: GooseMode = config.get_goose_mode().unwrap_or_default();
+        if meta_bool(args.meta.as_ref(), "resourceOnly")? {
+            return self
+                .new_resource_session(cx, config, args.cwd, current_mode)
+                .await;
+        }
         let recipe = self.resolve_recipe_from_meta(args.meta.as_ref()).await?;
         let meta = new_session_meta_fields(args.meta.as_ref(), recipe.as_ref())?;
         let session_name = recipe_title(recipe.as_ref())
@@ -76,6 +81,43 @@ impl AcpConnection {
                 Err(error)
             }
         }
+    }
+
+    async fn new_resource_session(
+        &self,
+        cx: &ConnectionTo<Client>,
+        config: &Config,
+        cwd: PathBuf,
+        mode: GooseMode,
+    ) -> Result<NewSessionResponse, agent_client_protocol::Error> {
+        let session = self
+            .services
+            .session_manager
+            .create_session(cwd, "MCP Apps".to_string(), SessionType::Hidden, mode)
+            .await
+            .internal_err()?;
+        let setup = async {
+            let extension_data =
+                self.build_enabled_extensions_data(config, &session, Vec::new(), None, None)?;
+            self.services
+                .session_manager
+                .update(&session.id)
+                .extension_data(extension_data)
+                .apply()
+                .await
+                .internal_err()?;
+            self.attach_session(cx, &session.id).await;
+            self.resource_sessions
+                .lock()
+                .await
+                .insert(session.id.clone());
+            Ok(NewSessionResponse::new(SessionId::new(session.id.clone())))
+        }
+        .await;
+        if setup.is_err() {
+            self.cleanup_failed_new_session(&session.id).await;
+        }
+        setup
     }
 
     async fn finish_new_session_setup(

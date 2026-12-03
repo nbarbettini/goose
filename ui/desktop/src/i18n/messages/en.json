@@ -62,6 +62,9 @@
   "appsView.noAppsTitle": {
     "defaultMessage": "No apps available"
   },
+  "appsView.refresh": {
+    "defaultMessage": "Refresh Apps"
+  },
   "appsView.retiredChatApp": {
     "defaultMessage": "Chat app retired"
   },
@@ -838,6 +841,33 @@
   },
   "customProviderForm.valuePlaceholder": {
     "defaultMessage": "Value"
+  },
+  "dashboard.browse": {
+    "defaultMessage": "Browse Apps"
+  },
+  "dashboard.empty": {
+    "defaultMessage": "Open an MCP resource app from Apps."
+  },
+  "dashboard.pin": {
+    "defaultMessage": "Pin"
+  },
+  "dashboard.reconnecting": {
+    "defaultMessage": "Reconnecting to {extension}"
+  },
+  "dashboard.retry": {
+    "defaultMessage": "Retry now"
+  },
+  "dashboard.saveError": {
+    "defaultMessage": "Could not save the Dashboard pin."
+  },
+  "dashboard.showPinned": {
+    "defaultMessage": "Open pinned app"
+  },
+  "dashboard.title": {
+    "defaultMessage": "Dashboard"
+  },
+  "dashboard.unpin": {
+    "defaultMessage": "Unpin"
   },
   "defaultCardButtons.configureSettings": {
     "defaultMessage": "Configure {name} settings"
@@ -2462,6 +2492,9 @@
   "navigation.itemApps": {
     "defaultMessage": "Apps"
   },
+  "navigation.itemDashboard": {
+    "defaultMessage": "Dashboard"
+  },
   "navigation.itemExtensions": {
     "defaultMessage": "Extensions"
   },
@@ -2521,6 +2554,9 @@
   },
   "navigationPanel.untitledSession": {
     "defaultMessage": "Untitled session"
+  },
+  "onboardingGuard.browseApps": {
+    "defaultMessage": "Browse Apps"
   },
   "onboardingGuard.checkProviderErrorDescription": {
     "defaultMessage": "The server may be starting up or temporarily unavailable."

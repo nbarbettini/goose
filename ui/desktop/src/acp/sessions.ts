@@ -274,6 +274,16 @@ export async function acpNewSession(
   };
 }
 
+export async function acpNewAppSession(cwd: string): Promise<string> {
+  const client = await getAcpClient();
+  const response = await client.connection.agent.request(methods.agent.session.new, {
+    cwd,
+    mcpServers: [],
+    _meta: { hidden: true, resourceOnly: true },
+  });
+  return String(response.sessionId);
+}
+
 export async function acpDeleteSession(sessionId: string): Promise<void> {
   const client = await getAcpClient();
   await client.connection.agent.request(methods.agent.session.delete, { sessionId });

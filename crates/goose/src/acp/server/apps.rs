@@ -23,16 +23,16 @@ impl AcpConnection {
         };
 
         self.open_session(&session_id).await?;
-        let lease = self
-            .services
-            .current_tools(&session_id)
-            .await
-            .internal_err()?;
-        let mut apps = fetch_mcp_apps(&lease).await;
+        let (lease, resource_only) = self.app_session_tools(&session_id).await?;
+        let mut apps = fetch_mcp_apps(&lease, resource_only).await;
 
         McpAppCache::restore_bundled_default_apps(&mut apps);
 
         if let Some(cache) = cache.as_ref() {
+            let apps: Vec<_> = apps
+                .iter()
+                .filter(|app| app.resource.text.is_some())
+                .collect();
             let active_extensions = apps
                 .iter()
                 .flat_map(|app| app.mcp_servers.iter().cloned())
@@ -48,7 +48,7 @@ impl AcpConnection {
                 }
             }
 
-            for app in &apps {
+            for app in apps {
                 if let Err(error) = cache.store_app(app) {
                     warn!(app = %app.resource.name, %error, "Failed to cache MCP app");
                 }

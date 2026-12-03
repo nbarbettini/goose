@@ -1,3 +1,5 @@
+import type { AppResourcePin } from '../types/apps';
+
 export type RecentModel = {
   provider: string;
   model: string;
@@ -58,6 +60,7 @@ export interface Settings {
   seenAnnouncementIds: string[];
   recentModels: RecentModel[];
   showThinking: ShowThinking;
+  pinnedApp: AppResourcePin | null;
 }
 
 export type SettingKey = keyof Settings;
@@ -100,6 +103,7 @@ export const defaultSettings: Settings = {
   seenAnnouncementIds: [],
   recentModels: [],
   showThinking: 'collapsed',
+  pinnedApp: null,
 };
 
 export function getKeyboardShortcuts(settings: Settings): KeyboardShortcuts {

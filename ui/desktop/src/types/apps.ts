@@ -39,6 +39,8 @@ export type WindowProps = {
   width?: number;
 };
 
+export type AppResourcePin = { extensionName: string; resourceUri: string; title: string };
+
 export type GooseApp = McpAppResource &
   WindowProps & {
     mcpServers?: string[];

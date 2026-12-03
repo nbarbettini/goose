@@ -17,6 +17,7 @@ const AVAILABLE_DISPLAY_MODES: McpUiDisplayMode[] = ['inline', 'fullscreen', 'pi
 
 interface UseDisplayModeOptions {
   displayMode: GooseDisplayMode;
+  fixed?: boolean;
   onDisplayModeChange?: OnDisplayModeChange;
   containerRef: React.RefObject<HTMLDivElement | null>;
 }
@@ -46,6 +47,7 @@ export { AVAILABLE_DISPLAY_MODES };
 
 export function useDisplayMode({
   displayMode,
+  fixed = false,
   onDisplayModeChange,
   containerRef,
 }: UseDisplayModeOptions): DisplayModeState {
@@ -153,7 +155,7 @@ export function useDisplayMode({
   // 1. ui/initialize — extract appCapabilities.availableDisplayModes
   // 2. ui/request-display-mode — change display mode on behalf of the app
   useEffect(() => {
-    if (isStandalone) return;
+    if (isStandalone || fixed) return;
 
     const handleMessage = (e: MessageEvent) => {
       const data = e.data;
@@ -186,18 +188,18 @@ export function useDisplayMode({
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [isStandalone, changeDisplayMode, effectiveDisplayModes]);
+  }, [isStandalone, fixed, changeDisplayMode, effectiveDisplayModes]);
 
   // Escape key exits fullscreen.
   useEffect(() => {
-    if (activeDisplayMode !== 'fullscreen') return;
+    if (fixed || activeDisplayMode !== 'fullscreen') return;
     fullscreenCloseRef.current?.focus();
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') changeDisplayMode('inline');
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeDisplayMode, changeDisplayMode]);
+  }, [activeDisplayMode, fixed, changeDisplayMode]);
 
   // ── Derived state ─────────────────────────────────────────────────────
 

@@ -152,6 +152,11 @@ interface McpAppRendererProps {
   displayMode?: GooseDisplayMode;
   cachedHtml?: string;
   onDisplayModeChange?: OnDisplayModeChange;
+  resourcePane?: {
+    visible: boolean;
+    readResource: (uri: string) => ReturnType<typeof readMcpAppResource>;
+    onLoadError: () => void;
+  };
 }
 
 interface ResourceMeta {
@@ -183,7 +188,7 @@ interface GooseAppFrameProps {
   onOpenLink: (params: {
     url: string;
   }) => Promise<{ status: 'success' | 'error'; message?: string }>;
-  onCallTool: (params: {
+  onCallTool?: (params: {
     name: string;
     arguments?: Record<string, unknown>;
   }) => Promise<CallToolResult>;
@@ -265,7 +270,7 @@ function GooseAppFrame({
 
     const capabilities: McpUiHostCapabilities = {
       openLinks: {},
-      serverTools: {},
+      ...(onCallToolRef.current ? { serverTools: {} } : {}),
       serverResources: {},
       logging: {},
       message: { text: {} },
@@ -276,7 +281,9 @@ function GooseAppFrame({
     bridge.onmessage = (params) => onMessageRef.current(params);
     bridge.onopenlink = (params) => onOpenLinkRef.current(params);
     bridge.onloggingmessage = (params) => onLoggingMessageRef.current(params);
-    bridge.oncalltool = (params) => onCallToolRef.current(params);
+    if (onCallToolRef.current) {
+      bridge.oncalltool = (params) => onCallToolRef.current!(params);
+    }
     bridge.onreadresource = (params) => onReadResourceRef.current(params);
     (bridge as FallbackRequestHandler).fallbackRequestHandler = (request, extra) =>
       onFallbackRequestRef.current(request, extra);
@@ -512,12 +519,22 @@ export default function McpAppRenderer({
   displayMode = 'inline',
   cachedHtml,
   onDisplayModeChange,
+  resourcePane,
 }: McpAppRendererProps) {
   const intl = useIntl();
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
-  const dm = useDisplayMode({ displayMode, onDisplayModeChange, containerRef });
+  const isResourcePane = !!resourcePane;
+  const readPaneResource = resourcePane?.readResource;
+  const onPaneLoadError = resourcePane?.onLoadError;
+  const paneVisible = resourcePane?.visible;
+  const dm = useDisplayMode({
+    displayMode,
+    fixed: isResourcePane,
+    onDisplayModeChange,
+    containerRef,
+  });
   const {
     activeDisplayMode,
     effectiveDisplayModes,
@@ -621,7 +638,7 @@ export default function McpAppRenderer({
   // finished loading yet, causing a transient 500). Cached HTML skips retries since
   // the app can render immediately with the cached version.
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId && !readPaneResource) return;
 
     // On StrictMode remount, replay the cached result instead of re-fetching.
     if (fetchedDataRef.current) {
@@ -641,7 +658,9 @@ export default function McpAppRenderer({
         if (cancelled) return;
 
         try {
-          const content = await readMcpAppResource(sessionId, extensionName, resourceUri);
+          const content = await (readPaneResource
+            ? readPaneResource(resourceUri)
+            : readMcpAppResource(sessionId!, extensionName, resourceUri));
 
           if (cancelled) return;
 
@@ -694,6 +713,7 @@ export default function McpAppRenderer({
             type: 'RESOURCE_FAILED',
             message: errorMessage(err, intl.formatMessage(i18n.failedToLoadResource)),
           });
+          onPaneLoadError?.();
           return;
         }
       }
@@ -704,7 +724,7 @@ export default function McpAppRenderer({
     return () => {
       cancelled = true;
     };
-  }, [resourceUri, extensionName, sessionId, cachedHtml, intl]);
+  }, [resourceUri, extensionName, sessionId, cachedHtml, intl, readPaneResource, onPaneLoadError]);
 
   // Create the sandbox proxy URL once we have HTML and metadata.
   // On StrictMode remount, reuse the cached URL to avoid recreating the proxy
@@ -781,10 +801,12 @@ export default function McpAppRenderer({
 
   const handleReadResource = useCallback(
     async ({ uri }: { uri: string }) => {
-      if (!sessionId) {
+      if (!sessionId && !readPaneResource) {
         throw new Error('Session not initialized for MCP request');
       }
-      const data = await readMcpAppResource(sessionId, extensionName, uri);
+      const data = await (readPaneResource
+        ? readPaneResource(uri)
+        : readMcpAppResource(sessionId!, extensionName, uri));
       if (!data) {
         return { contents: [] };
       }
@@ -792,7 +814,7 @@ export default function McpAppRenderer({
         contents: [{ uri: data.uri || uri, text: data.text, mimeType: data.mimeType || undefined }],
       };
     },
-    [sessionId, extensionName]
+    [sessionId, extensionName, readPaneResource]
   );
 
   const handleLoggingMessage = useCallback(
@@ -897,16 +919,22 @@ export default function McpAppRenderer({
       theme: resolvedTheme,
       styles: mcpHostStyles,
       displayMode: activeDisplayMode as McpUiDisplayMode,
-      availableDisplayModes: isStandalone
-        ? [activeDisplayMode as McpUiDisplayMode]
-        : effectiveDisplayModes.length > 0
-          ? effectiveDisplayModes
-          : AVAILABLE_DISPLAY_MODES,
-      containerDimensions: getContainerDimensions(
-        activeDisplayMode,
-        containerWidth,
-        isFullscreen ? containerHeight - FULLSCREEN_HEADER_HEIGHT : containerHeight
-      ),
+      availableDisplayModes:
+        isStandalone || isResourcePane
+          ? [activeDisplayMode as McpUiDisplayMode]
+          : effectiveDisplayModes.length > 0
+            ? effectiveDisplayModes
+            : AVAILABLE_DISPLAY_MODES,
+      containerDimensions:
+        paneVisible === false
+          ? { width: 0, height: 0 }
+          : getContainerDimensions(
+              activeDisplayMode,
+              containerWidth,
+              isFullscreen && !isResourcePane
+                ? containerHeight - FULLSCREEN_HEADER_HEIGHT
+                : containerHeight
+            ),
       locale: navigator.language,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       userAgent: navigator.userAgent,
@@ -930,6 +958,8 @@ export default function McpAppRenderer({
     activeDisplayMode,
     isFullscreen,
     isStandalone,
+    isResourcePane,
+    paneVisible,
     containerWidth,
     containerHeight,
     effectiveDisplayModes,
@@ -977,7 +1007,7 @@ export default function McpAppRenderer({
         toolCancelled={!!toolCancelled}
         onMessage={handleMessage}
         onOpenLink={handleOpenLink}
-        onCallTool={handleCallTool}
+        onCallTool={isResourcePane ? undefined : handleCallTool}
         onReadResource={handleReadResource}
         onLoggingMessage={handleLoggingMessage}
         onFallbackRequest={handleFallbackRequest}
@@ -988,7 +1018,10 @@ export default function McpAppRenderer({
   };
 
   const showControls =
-    !isStandalone && !isError && (appSupportsFullscreen || appSupportsPip || isFullscreen || isPip);
+    !isResourcePane &&
+    !isStandalone &&
+    !isError &&
+    (appSupportsFullscreen || appSupportsPip || isFullscreen || isPip);
 
   const fullscreenTitle = useMemo(() => {
     if (appTitle) return appTitle;
@@ -1069,7 +1102,10 @@ export default function McpAppRenderer({
   // The iframe is never unmounted, preserving app state across mode changes.
   const containerClasses = cn(
     'mcp-app-container bg-background-primary [&_iframe]:!w-full',
-    isFillsViewport && 'fixed inset-0 z-[1000] overflow-hidden [&_iframe]:!h-full',
+    isResourcePane && 'relative h-full overflow-hidden [&_iframe]:!h-full',
+    isFillsViewport &&
+      !isResourcePane &&
+      'fixed inset-0 z-[1000] overflow-hidden [&_iframe]:!h-full',
     isPip && PIP_SHELL_CLASSES.panel,
     isInline && 'group/mcp-app relative overflow-hidden',
     isInline && !isError && 'mt-6 mb-2',
@@ -1091,7 +1127,7 @@ export default function McpAppRenderer({
   return (
     <>
       {/* Placeholder in chat flow when app is detached (fullscreen or pip) */}
-      {isFullscreen && (
+      {isFullscreen && !isResourcePane && (
         <div
           className="invisible mt-6 mb-2"
           style={{ width: '100%', height: `${inlineHeight}px` }}
@@ -1105,7 +1141,7 @@ export default function McpAppRenderer({
           iframe keeps its state. Mode-specific chrome renders as siblings of
           the container inside this frame, never as its ancestors. */}
       <div
-        className={cn(isPip && PIP_SHELL_CLASSES.frame)}
+        className={cn(isPip && PIP_SHELL_CLASSES.frame, isResourcePane && 'h-full')}
         style={isPip ? pipFrameStyle(pip.geometry) : undefined}
       >
         {isPip && (
@@ -1121,7 +1157,7 @@ export default function McpAppRenderer({
           className={cn(containerClasses, isFillsViewport && 'flex flex-col')}
           style={containerStyle}
         >
-          {isFullscreen && renderFullscreenHeader()}
+          {isFullscreen && !isResourcePane && renderFullscreenHeader()}
           <div
             ref={contentRef}
             className={cn(

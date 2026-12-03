@@ -3,6 +3,7 @@ import {
   Clock,
   FileText,
   History,
+  LayoutDashboard,
   MessageSquarePlus,
   Puzzle,
   Settings,
@@ -24,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'home', path: '/', label: 'New Chat', icon: MessageSquarePlus },
   { id: 'recipes', path: '/recipes', label: 'Recipes', icon: FileText },
   { id: 'skills', path: '/skills', label: 'Skills', icon: Zap },
+  { id: 'dashboard', path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'apps', path: '/apps', label: 'Apps', icon: AppWindow },
   { id: 'scheduler', path: '/schedules', label: 'Scheduler', icon: Clock },
   { id: 'extensions', path: '/extensions', label: 'Extensions', icon: Puzzle },
@@ -52,6 +54,10 @@ const navItemMessages = defineMessages({
   skills: {
     id: 'navigation.itemSkills',
     defaultMessage: 'Skills',
+  },
+  dashboard: {
+    id: 'navigation.itemDashboard',
+    defaultMessage: 'Dashboard',
   },
   apps: {
     id: 'navigation.itemApps',

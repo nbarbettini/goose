@@ -208,10 +208,32 @@ impl GooseApp {
     }
 }
 
-pub async fn fetch_mcp_apps(lease: &ToolSnapshot) -> Vec<GooseApp> {
+pub async fn fetch_mcp_apps(lease: &ToolSnapshot, resource_only: bool) -> Vec<GooseApp> {
     let mut apps = Vec::new();
 
     for (extension_name, resource) in lease.ui_resources().await {
+        // External apps are discovered from descriptors. Their HTML and CSP are
+        // fetched together on launch. The built-in apps catalog also backs export.
+        if resource_only && extension_name != "apps" {
+            apps.push(GooseApp {
+                resource: McpAppResource {
+                    uri: resource.uri,
+                    name: resource.title.unwrap_or(resource.name),
+                    description: resource.description,
+                    mime_type: resource
+                        .mime_type
+                        .unwrap_or_else(|| "text/html;profile=mcp-app".to_string()),
+                    text: None,
+                    blob: None,
+                    meta: None,
+                },
+                mcp_servers: vec![extension_name],
+                window_props: None,
+                prd: None,
+                deletable: false,
+            });
+            continue;
+        }
         match lease
             .read_resource(&resource.uri, &extension_name, CancellationToken::default())
             .await

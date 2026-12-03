@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { IpcRendererEvent } from 'electron';
+import { DashboardPane } from '../apps/DashboardPane';
 import { Outlet, useLocation } from 'react-router';
 import { motion } from 'framer-motion';
 import { PanelLeft } from 'lucide-react';
@@ -41,6 +42,7 @@ const AppLayoutContent: React.FC<AppLayoutContentProps> = ({ activeSessions, liv
   const chatContext = useChatContext();
   const isOnPairRoute = location.pathname === '/pair';
   const isOnSettingsRoute = location.pathname === '/settings';
+  const isOnDashboardRoute = location.pathname === '/dashboard';
 
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -99,21 +101,6 @@ const AppLayoutContent: React.FC<AppLayoutContentProps> = ({ activeSessions, liv
 
   const { setChat } = chatContext;
 
-  if (isOnSettingsRoute) {
-    return (
-      <div className="relative flex h-full w-full flex-1 bg-background-secondary">
-        <Outlet />
-        <div className="hidden">
-          <ChatSessionsContainer
-            setChat={setChat}
-            activeSessions={activeSessions}
-            liveVoice={liveVoice}
-          />
-        </div>
-      </div>
-    );
-  }
-
   const needsTrafficLightInset = safeIsMacOS && !isFullScreen;
   const headerPadding = needsTrafficLightInset ? 'pl-[96px]' : 'pl-4';
   const headerTop = needsTrafficLightInset ? 'top-[14px]' : 'top-[11px]';
@@ -124,8 +111,15 @@ const AppLayoutContent: React.FC<AppLayoutContentProps> = ({ activeSessions, liv
   return (
     <div className="flex flex-1 w-full h-full relative animate-fade-in bg-background-primary flex-row">
       <div
+        hidden={isOnSettingsRoute}
         style={{ zIndex: Z_INDEX.HEADER }}
-        className={cn('absolute flex items-center gap-1', headerPadding, headerTop, 'ml-1.5')}
+        className={cn(
+          'absolute items-center gap-1',
+          isOnSettingsRoute ? 'hidden' : 'flex',
+          headerPadding,
+          headerTop,
+          'ml-1.5'
+        )}
       >
         <Button
           onClick={() => setIsNavExpanded(!isNavExpanded)}
@@ -150,7 +144,10 @@ const AppLayoutContent: React.FC<AppLayoutContentProps> = ({ activeSessions, liv
             isDragging ? { duration: 0 } : { type: 'spring', stiffness: 400, damping: 40 }
           }
           style={{ height: '100%' }}
-          className="relative flex-shrink-0 overflow-hidden h-full p-2"
+          className={cn(
+            'relative flex-shrink-0 overflow-hidden h-full p-2',
+            isOnSettingsRoute && 'hidden'
+          )}
         >
           <div className="w-full h-full overflow-hidden rounded-xl border border-border-primary">
             <Navigation activeLiveVoiceSessionId={liveVoice.activeSessionId} />
@@ -166,6 +163,7 @@ const AppLayoutContent: React.FC<AppLayoutContentProps> = ({ activeSessions, liv
         {/* Main content — no border / no card; just flows on the canvas. */}
         <div className="flex-1 overflow-hidden min-h-0">
           <Outlet />
+          <DashboardPane visible={isOnDashboardRoute} />
           {/* Always render ChatSessionsContainer to keep SSE connections alive.
               When navigating away from /pair, hide it with CSS */}
           <div className={isOnPairRoute ? 'contents' : 'hidden'}>

@@ -8,6 +8,9 @@ import { useChatContext } from '../../contexts/ChatContext';
 import { formatAppName } from '../../utils/conversionUtils';
 import { errorMessage } from '../../utils/conversionUtils';
 import { isRetiredGooseChatApp } from '../../utils/retiredApps';
+import { deleteAppSession, openAppSession } from '../../acp/appResourceSession';
+import { useDashboard } from './DashboardPane';
+import { useConfig } from '../ConfigContext';
 import { defineMessages, useIntl } from '../../i18n';
 
 const i18n = defineMessages({
@@ -23,6 +26,7 @@ const i18n = defineMessages({
     id: 'appsView.title',
     defaultMessage: 'Apps',
   },
+  refresh: { id: 'appsView.refresh', defaultMessage: 'Refresh Apps' },
   importApp: {
     id: 'appsView.importApp',
     defaultMessage: 'Import App',
@@ -91,12 +95,61 @@ const GridLayout = ({ children }: { children: React.ReactNode }) => {
 
 export default function AppsView() {
   const intl = useIntl();
+  const dashboard = useDashboard();
+  const { extensionsList } = useConfig();
+  const appsEnabled = extensionsList.some(
+    (extension) => extension.name === 'apps' && extension.enabled
+  );
+  const [externalApps, setExternalApps] = useState<GooseApp[]>([]);
+  const [discoveryAttempt, setDiscoveryAttempt] = useState(0);
+  const [discovering, setDiscovering] = useState(true);
+  const [discoveryError, setDiscoveryError] = useState<string | null>(null);
   const [apps, setApps] = useState<GooseApp[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [deletesInProgress, setDeletesInProgress] = useState<Set<string>>(new Set());
   const chatContext = useChatContext();
   const sessionId = chatContext?.chat.sessionId;
+
+  useEffect(() => {
+    let active = true;
+    const discover = async () => {
+      setDiscovering(true);
+      setDiscoveryError(null);
+      let sid: string | undefined;
+      try {
+        sid = await openAppSession();
+        if (!active) return;
+        const discovered = await listMcpApps(sid);
+        if (active) {
+          setApps((cached) => {
+            const merged = new Map(cached.map((app) => [app.uri, app]));
+            for (const app of discovered) {
+              if (app.mcpServers?.includes('apps')) merged.set(app.uri, app);
+            }
+            return [...merged.values()];
+          });
+          setExternalApps(
+            discovered.filter(
+              (app) =>
+                app.uri.startsWith('ui://') &&
+                app.mcpServers?.length === 1 &&
+                app.mcpServers[0] !== 'apps'
+            )
+          );
+        }
+      } catch (error) {
+        if (active) setDiscoveryError(errorMessage(error));
+      } finally {
+        if (sid) await deleteAppSession(sid);
+        if (active) setDiscovering(false);
+      }
+    };
+    void discover();
+    return () => {
+      active = false;
+    };
+  }, [discoveryAttempt]);
 
   // Load cached apps immediately on mount
   useEffect(() => {
@@ -181,6 +234,11 @@ export default function AppsView() {
   }, [sessionId, refreshAppsExtensionList]);
 
   const handleLaunchApp = async (app: GooseApp) => {
+    const extensionName = app.mcpServers?.[0];
+    if (dashboard && extensionName && extensionName !== 'apps') {
+      dashboard.open({ extensionName, resourceUri: app.uri, title: app.name });
+      return;
+    }
     try {
       await window.electron.launchApp(app);
     } catch (err) {
@@ -191,9 +249,7 @@ export default function AppsView() {
 
   const handleDeleteApp = async (app: GooseApp) => {
     if (
-      !window.confirm(
-        intl.formatMessage(i18n.deleteConfirm, { name: formatAppName(app.name) })
-      )
+      !window.confirm(intl.formatMessage(i18n.deleteConfirm, { name: formatAppName(app.name) }))
     ) {
       return;
     }
@@ -261,7 +317,8 @@ export default function AppsView() {
   };
 
   // Only show error-only UI if we have no apps to display
-  if (error && apps.length === 0) {
+  const displayedApps = appsEnabled ? [...apps, ...externalApps] : externalApps;
+  if (appsEnabled && error && displayedApps.length === 0 && !discovering && !discoveryError) {
     return (
       <MainPanelLayout>
         <div className="flex flex-col items-center justify-center h-64 text-center">
@@ -305,18 +362,29 @@ export default function AppsView() {
         </div>
 
         <div className="flex-1 overflow-y-auto px-8 pb-8">
-          {error && apps.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={discovering}
+            onClick={() => setDiscoveryAttempt((attempt) => attempt + 1)}
+          >
+            {intl.formatMessage(discovering ? i18n.loading : i18n.refresh)}
+          </Button>
+          {discoveryError && (
+            <p role="status">{intl.formatMessage(i18n.errorLoading, { error: discoveryError })}</p>
+          )}
+          {appsEnabled && error && displayedApps.length > 0 && (
             <div className="mb-4">
               <p className="text-text-danger text-sm">
                 {intl.formatMessage(i18n.errorPrefix, { error })}
               </p>
             </div>
           )}
-          {loading ? (
+          {(loading || discovering) && displayedApps.length === 0 ? (
             <div className="flex items-center justify-center h-64">
               <p className="text-text-secondary">{intl.formatMessage(i18n.loading)}</p>
             </div>
-          ) : apps.length === 0 ? (
+          ) : displayedApps.length === 0 ? (
             <div className="flex items-center justify-center h-64">
               <div className="text-center">
                 <h3 className="text-lg font-medium mb-2">{intl.formatMessage(i18n.noAppsTitle)}</h3>
@@ -327,7 +395,7 @@ export default function AppsView() {
             </div>
           ) : (
             <GridLayout>
-              {apps.map((app) => {
+              {displayedApps.map((app) => {
                 const isCustomApp = app.mcpServers?.includes('apps') ?? false;
                 const retiredChatApp = isRetiredGooseChatApp(app);
                 const canDelete = isCustomApp && app.deletable === true;

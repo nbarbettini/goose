@@ -427,7 +427,12 @@ impl StateMachineServices {
 
     pub async fn current_tools(&self, session_id: &str) -> Result<ToolSnapshot> {
         let session = self.session_manager.get_session(session_id, false).await?;
-        self.session_tools(&session).await
+        self.session_tools(&session, false).await
+    }
+
+    pub(crate) async fn resource_session_tools(&self, session_id: &str) -> Result<ToolSnapshot> {
+        let session = self.session_manager.get_session(session_id, false).await?;
+        self.session_tools(&session, true).await
     }
 
     pub async fn current_session_snapshot(
@@ -438,7 +443,7 @@ impl StateMachineServices {
             .session_manager
             .get_session(&session.id, session.conversation.is_some())
             .await?;
-        let lease = self.session_tools(&session).await?;
+        let lease = self.session_tools(&session, false).await?;
         Ok((session, lease))
     }
 
@@ -461,18 +466,8 @@ impl StateMachineServices {
         )
     }
 
-    async fn session_tools(&self, session: &Session) -> Result<ToolSnapshot> {
-        // A pinned provider may not be in the registry at all, so it answers
-        // for itself when there is one.
-        let provider_runs_tool_loop = match self.providers.pinned(session).await {
-            Some(provider) => provider.manages_own_context(),
-            None => match provider_name_for(session) {
-                Ok(name) => crate::providers::get_from_registry(&name)
-                    .await
-                    .is_ok_and(|entry| entry.runs_own_tool_loop()),
-                Err(_) => false,
-            },
-        };
+    async fn session_tools(&self, session: &Session, resource_only: bool) -> Result<ToolSnapshot> {
+        let provider_runs_tool_loop = !resource_only && self.provider_runs_tool_loop(session).await;
         let extensions = selection(session)
             .into_iter()
             .filter(|config| !self.is_extension_disabled(config))
@@ -491,6 +486,20 @@ impl StateMachineServices {
         let set = ExtensionSet::new(&session.id, Some(session.working_dir.clone()), extensions)?
             .with_container(session.container.clone());
         Ok(self.resolve_tools(&set).await)
+    }
+
+    async fn provider_runs_tool_loop(&self, session: &Session) -> bool {
+        // A pinned provider may not be in the registry at all, so it answers
+        // for itself when there is one.
+        match self.providers.pinned(session).await {
+            Some(provider) => provider.manages_own_context(),
+            None => match provider_name_for(session) {
+                Ok(name) => crate::providers::get_from_registry(&name)
+                    .await
+                    .is_ok_and(|entry| entry.runs_own_tool_loop()),
+                Err(_) => false,
+            },
+        }
     }
 
     pub async fn apply_extension_mutation(

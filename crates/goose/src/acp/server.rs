@@ -315,6 +315,7 @@ static NEXT_CONNECTION_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::Ato
 pub struct AcpConnection {
     live_voice: Arc<LiveVoiceService>,
     closed_session_ids: Arc<Mutex<HashSet<String>>>,
+    resource_sessions: Mutex<HashSet<String>>,
     services: Arc<StateMachineServices>,
     provider_factory: AcpProviderFactory,
     builtin_selection: AcpBuiltinSelection,
@@ -341,7 +342,16 @@ impl Drop for AcpConnection {
         if let Ok(handle) = tokio::runtime::Handle::try_current() {
             let services = Arc::clone(&self.services);
             let connection_id = self.connection_id;
-            handle.spawn(async move { services.detach_connection(connection_id).await });
+            let resource_sessions = std::mem::take(self.resource_sessions.get_mut());
+            handle.spawn(async move {
+                services.detach_connection(connection_id).await;
+                for session_id in resource_sessions {
+                    services.release_session(&session_id).await;
+                    if let Err(error) = services.session_manager.delete_session(&session_id).await {
+                        warn!(%session_id, %error, "Failed to delete MCP Apps session");
+                    }
+                }
+            });
         }
     }
 }
@@ -1017,6 +1027,7 @@ impl AcpConnection {
         Ok(Self {
             live_voice: options.live_voice,
             closed_session_ids: Arc::new(Mutex::new(HashSet::new())),
+            resource_sessions: Mutex::new(HashSet::new()),
             services,
             provider_factory: options.provider_factory,
             builtin_selection: options.builtin_selection,

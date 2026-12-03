@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      body {
+        margin: 0;
+        background: Canvas;
+        color: CanvasText;
+      }
+      main {
+        max-width: 76rem;
+        margin: auto;
+        padding: clamp(1rem, 4vw, 3rem);
+      }
+      header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1rem;
+        margin-bottom: 2rem;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 2.3rem;
+        letter-spacing: -0.05em;
+      }
+      h2 {
+        margin-bottom: 0.7rem;
+        font-size: 1rem;
+      }
+      #status {
+        margin-top: 0.4rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+        gap: 1rem;
+        align-items: start;
+      }
+      section {
+        border: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+        border-radius: 0.75rem;
+        padding: 1rem;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      li {
+        padding: 0.55rem 0;
+        border-top: 1px solid color-mix(in srgb, CanvasText 15%, transparent);
+      }
+      li span {
+        display: block;
+      }
+      button {
+        font: inherit;
+        color: ButtonText;
+        background: ButtonFace;
+        border: 1px solid ButtonBorder;
+        border-radius: 0.5rem;
+        padding: 0.5rem 0.8rem;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: default;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <h1>Today</h1>
+          <p>Demo · mock data</p>
+          <p id="status" role="status">Connecting…</p>
+        </div>
+        <button type="button" id="refresh" disabled>Refresh</button>
+      </header>
+      <div class="grid">
+        <section>
+          <h2>Today’s calendar</h2>
+          <ul id="calendar"></ul>
+        </section>
+        <section>
+          <h2>Latest unread emails</h2>
+          <ul id="unread"></ul>
+        </section>
+        <section>
+          <h2>GitHub reviews awaiting approval</h2>
+          <ul id="reviews"></ul>
+        </section>
+      </div>
+    </main>
+    <!-- app -->
+  </body>
+</html>

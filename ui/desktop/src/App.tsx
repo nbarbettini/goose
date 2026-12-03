@@ -47,6 +47,7 @@ import RecipesView from './components/recipes/RecipesView';
 import SkillsView from './components/skills/SkillsView';
 import AppsView from './components/apps/AppsView';
 import StandaloneAppView from './components/apps/StandaloneAppView';
+import { DashboardProvider } from './components/apps/DashboardPane';
 import { View, ViewOptions } from './utils/navigationUtils';
 
 import { useNavigation } from './hooks/useNavigation';
@@ -684,11 +685,13 @@ export function AppInner() {
             <Route
               path="/"
               element={
-                <OnboardingGuard>
-                  <ChatProvider chat={chat} setChat={setChat} contextKey="hub">
-                    <AppLayout activeSessions={activeSessions} liveVoice={liveVoice} />
-                  </ChatProvider>
-                </OnboardingGuard>
+                <DashboardProvider>
+                  <OnboardingGuard>
+                    <ChatProvider chat={chat} setChat={setChat} contextKey="hub">
+                      <AppLayout activeSessions={activeSessions} liveVoice={liveVoice} />
+                    </ChatProvider>
+                  </OnboardingGuard>
+                </DashboardProvider>
               }
             >
               <Route
@@ -714,6 +717,7 @@ export function AppInner() {
                 }
               />
               <Route path="apps" element={<AppsView />} />
+              <Route path="dashboard" element={null} />
               <Route path="sessions" element={<SessionsRoute />} />
               <Route path="schedules" element={<SchedulesRoute />} />
               <Route path="recipes" element={<RecipesRoute />} />
