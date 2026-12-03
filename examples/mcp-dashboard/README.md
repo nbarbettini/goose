@@ -5,21 +5,106 @@ and a JSON snapshot at `dashboard://me/snapshot`. Each snapshot read advances th
 mock data. The app runs in Goose’s MCP Apps sandbox and updates the existing view
 through the resource bridge.
 
-## Run in Goose
+## Start from a clean machine
 
-1. With Node.js 22.18+ on the machine running the Goose backend, run
-   `npm ci && npm run build` in this directory.
-2. Run the desktop and backend from this branch. From the repository root,
-   `source bin/activate-hermit` and `just run-ui` build and launch Goose.
-3. In **Extensions**, add and enable a **Standard IO (STDIO)** extension. Use the name
-   `Dashboard Demo`, and set its command to
-   `/absolute/path/to/node /absolute/path/to/examples/mcp-dashboard/server.ts`.
-   Goose starts the server over stdio. On a fresh profile, **Browse Apps** on
-   the welcome screen opens the sidebar without configuring a model.
-4. In **Apps**, launch **Dashboard** and click **Pin**. Quit Goose and open it
-   again. **Dashboard** is selected when Goose starts at its normal home route.
-   You can return to it from the sidebar and use **Unpin** to remove startup
-   restoration. Goose stores one pin per desktop profile.
+Build Goose Desktop and its local backend from this branch. When the desktop
+opens, it starts the backend for you. It also starts the demo MCP server once
+you enable the extension. The demo works without an AI provider or credentials.
+
+### 1. Install the system build tools
+
+- **macOS** — Run `xcode-select --install` in Terminal and finish the install
+  before continuing. This provides Git and the native build tools.
+- **Debian 13 or Ubuntu 24.04** — Run the commands below in a terminal in a
+  graphical desktop session. On older Debian or Ubuntu releases, use
+  `libgtk-3-0` and `libasound2` in place of their `t64` variants.
+
+  ```bash
+  sudo apt-get update
+  sudo apt-get install -y git curl ca-certificates build-essential pkg-config \
+    libssl-dev libdbus-1-dev libxcb1-dev dpkg-dev fakeroot \
+    libgtk-3-0t64 libasound2t64 libnss3 libgbm1 libxss1
+  ```
+
+The commands below use Bash or Zsh. For native Windows, see the
+[Windows setup](#native-windows) below.
+
+### 2. Clone the branch and build the demo
+
+Run these commands in one terminal. The repository's Hermit bootstrap prepares
+the pinned Rust, Node.js, pnpm, and build tools on first use.
+
+```bash
+git clone --branch mcp-app-dashboard https://github.com/nbarbettini/goose.git
+cd goose
+source bin/activate-hermit
+
+cd examples/mcp-dashboard
+npm ci
+npm run build
+printf '"%s" "%s/server.ts"\n' "$(node -p 'process.execPath')" "$PWD"
+cd ../..
+```
+
+Copy the line printed by `printf`. It is the extension command you will paste
+into Goose, with absolute paths to Node and the demo script.
+
+### 3. Build and open Goose Desktop
+
+From the repository root in the same terminal, run:
+
+```bash
+cargo build --locked -p goose-cli --bin goose --no-default-features \
+  --features acp-http,rustls-tls,platform-apps
+export GOOSE_BINARY="$PWD/target/debug/goose"
+cd ui/desktop
+pnpm install --frozen-lockfile
+pnpm run start-gui
+```
+
+The first build downloads dependencies and can take several minutes. The
+selected backend features are enough to run the dashboard and avoid building
+the local-inference engine. To reopen Goose from a new terminal, activate
+Hermit from the repository root again, set `GOOSE_BINARY` as above, then run
+`pnpm run start-gui` from `ui/desktop`. The existing build can be reused.
+
+### 4. Add and pin the dashboard
+
+1. On the welcome screen, click **Browse Apps** to open the sidebar.
+2. Open **Extensions → Add custom extension**. Set the name to `Dashboard Demo`
+   and choose **Standard IO (STDIO)**.
+3. Paste the command from step 2 into **Command**, save, and make sure the
+   extension is enabled.
+4. Open **Apps**, launch **Dashboard**, and click **Pin**. Quit Goose normally
+   and run the desktop launch command again. **Dashboard** opens at startup.
+   Use **Unpin** to remove startup restoration.
+
+### Native Windows
+
+Install Git, Visual Studio Build Tools with the **Desktop development with C++**
+workload, Rust via rustup with the MSVC toolchain, Node.js 24.22.3, CMake,
+and Protocol Buffers (`protoc`). Make sure they are on `PATH` in a
+Developer PowerShell, then run:
+
+```powershell
+npm.cmd install --global pnpm@10.30.3
+git clone --branch mcp-app-dashboard https://github.com/nbarbettini/goose.git
+Set-Location goose
+Set-Location examples/mcp-dashboard
+npm.cmd ci
+npm.cmd run build
+'"{0}" "{1}"' -f (node -p 'process.execPath'), (Join-Path $PWD.Path 'server.ts')
+Set-Location ../..
+
+cargo build --locked -p goose-cli --bin goose --no-default-features --features acp-http,rustls-tls,platform-apps
+$env:GOOSE_BINARY = (Resolve-Path target/debug/goose.exe).Path
+Set-Location ui/desktop
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd run start-gui
+```
+
+Copy the printed command and follow [step 4](#4-add-and-pin-the-dashboard).
+The Electron verification for this demo ran on Linux.
 
 ## Verify
 
