@@ -1,10 +1,12 @@
-import { App } from "@modelcontextprotocol/ext-apps";
+import { App, PostMessageTransport } from "@modelcontextprotocol/ext-apps";
 import { SNAPSHOT_URI, type DashboardRow, type Snapshot } from "./snapshot.ts";
 
 const app = new App(
   { name: "Dashboard", version: "1.0.0" },
   { availableDisplayModes: ["fullscreen"] },
 );
+const transport = new PostMessageTransport(window.parent, window.parent);
+const lifetime = new AbortController();
 const refreshButton = document.querySelector<HTMLButtonElement>("#refresh")!;
 const status = document.querySelector("#status")!;
 const interval = 30_000;
@@ -53,7 +55,7 @@ async function refresh() {
   try {
     const { contents } = await app.readServerResource(
       { uri: SNAPSHOT_URI },
-      { timeout: 25_000 },
+      { timeout: 25_000, signal: lifetime.signal },
     );
     const content = contents.find(
       (entry) => entry.uri === SNAPSHOT_URI && "text" in entry,
@@ -83,8 +85,8 @@ function syncVisibility() {
     connected &&
     !document.hidden &&
     !!size &&
-    size.width !== 0 &&
-    size.height !== 0;
+    (!("width" in size) || size.width > 0) &&
+    (!("height" in size) || size.height > 0);
   if (next === visible || disposed) return;
   visible = next;
   refreshButton.disabled = !visible || pending;
@@ -106,6 +108,7 @@ function syncVisibility() {
 
 function dispose() {
   disposed = true;
+  lifetime.abort();
   clearInterval(timer);
   document.removeEventListener("visibilitychange", syncVisibility);
 }
@@ -120,13 +123,13 @@ window.addEventListener(
   "pagehide",
   () => {
     dispose();
-    void app.close();
+    void transport.close();
   },
   { once: true },
 );
 refreshButton.addEventListener("click", () => void refresh());
 void app
-  .connect()
+  .connect(transport)
   .then(() => {
     connected = true;
     syncVisibility();
