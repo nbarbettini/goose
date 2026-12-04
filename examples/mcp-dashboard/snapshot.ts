@@ -1,6 +1,6 @@
 export const SNAPSHOT_URI = "dashboard://me/snapshot";
 
-export type DashboardRow = { title: string; detail: string };
+export type DashboardRow = { title: string; detail: string; url?: string };
 export type Snapshot = {
   updatedAt: string;
   revision: number;
@@ -50,3 +50,17 @@ export function mockSnapshot(revision: number): Snapshot {
     reviews: reviews(revision),
   };
 }
+
+export type Section = {
+  id: string;
+  title: string;
+  rows: DashboardRow[];
+  updatedAt?: string;
+  notice?: string;
+  link?: string;
+};
+export type LiveSnapshot = {
+  mode: "live";
+  updatedAt: string;
+  sections: Section[];
+};

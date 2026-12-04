@@ -5,6 +5,9 @@ and a JSON snapshot at `dashboard://me/snapshot`. Each snapshot read advances th
 mock data. The app runs in Goose’s MCP Apps sandbox and updates the existing view
 through the resource bridge.
 
+To use real accounts, follow the [live provider setup guide](LIVE.md) after
+building the demo.
+
 ## Start from a clean machine
 
 Build Goose Desktop and its local backend from this branch. When the desktop

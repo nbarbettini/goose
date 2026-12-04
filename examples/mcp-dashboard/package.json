@@ -8,7 +8,8 @@
   "scripts": {
     "build": "esbuild app.ts --bundle --format=iife --minify --outfile=dist/app.js",
     "start": "node server.ts",
-    "test": "npm run build && node --test server.test.ts"
+    "test": "npm run build && node --test *.test.ts",
+    "sign-in": "node sign-in.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "1.7.5",

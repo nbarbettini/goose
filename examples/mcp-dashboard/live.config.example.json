@@ -1,0 +1,37 @@
+{
+  "timeZone": "America/Los_Angeles",
+  "google": {
+    "clientId": "YOUR_GOOGLE_DESKTOP_CLIENT_ID",
+    "clientSecret": "YOUR_GOOGLE_DESKTOP_CLIENT_SECRET",
+    "calendars": ["primary"],
+    "days": 7
+  },
+  "linear": {
+    "clientId": "YOUR_LINEAR_CLIENT_ID",
+    "unreadOnly": false
+  },
+  "github": {
+    "clientId": "YOUR_GITHUB_APP_CLIENT_ID",
+    "clientSecret": "YOUR_GITHUB_APP_CLIENT_SECRET",
+    "login": "your-github-login",
+    "organization": "your-work-org",
+    "includeTeamRequests": false
+  },
+  "slackPersonal": {
+    "clientId": "YOUR_PERSONAL_SLACK_CLIENT_ID",
+    "clientSecret": "YOUR_PERSONAL_SLACK_CLIENT_SECRET",
+    "redirectUri": "https://your-https-callback.example/oauth/callback",
+    "workspaceId": "TPERSONAL",
+    "workspaceUrl": "https://your-personal-workspace.slack.com",
+    "channelId": "CPERSONAL"
+  },
+  "slackWork": {
+    "clientId": "YOUR_WORK_SLACK_CLIENT_ID",
+    "clientSecret": "YOUR_WORK_SLACK_CLIENT_SECRET",
+    "redirectUri": "https://your-https-callback.example/oauth/callback",
+    "workspaceId": "TWORK",
+    "workspaceUrl": "https://your-work-workspace.slack.com",
+    "userId": "UWORK",
+    "trackedThreads": []
+  }
+}
